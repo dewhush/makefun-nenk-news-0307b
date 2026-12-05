@@ -18,12 +18,12 @@ BORDER = (43, 43, 50)
 TEXT = (236, 236, 234)
 MUTED = (178, 178, 186)
 ACCENT = (226, 84, 76)
-GOLD = (201, 166, 92)
 
 SERIF_BOLD = str(FONT_DIR / "DejaVuSerif-Bold.ttf")
 SANS = str(FONT_DIR / "DejaVuSans.ttf")
 SANS_BOLD = str(FONT_DIR / "DejaVuSans-Bold.ttf")
-SANS_OBLIQUE = SANS  # oblique cut not installed
+
+DATE_LINE = "· 6 Dec 2026"
 
 _font_cache: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
 
@@ -82,10 +82,6 @@ def draw_tracked(
     for ch in text:
         draw.text((x, y), ch, font=fnt, fill=fill)
         x += draw.textlength(ch, font=fnt) + tracking
-
-
-def tracked_width(draw: ImageDraw.ImageDraw, text: str, fnt, tracking: float = 1.4) -> float:
-    return sum(draw.textlength(ch, font=fnt) + tracking for ch in text) - tracking
 
 
 def dashed_line(draw: ImageDraw.ImageDraw, xy, fill, dash: int = 5, gap: int = 5, width: int = 1) -> None:
@@ -159,14 +155,17 @@ LEAD = {
     ],
 }
 
+GRID_TOP = 502
+CARD_H = 148
+GAP_X, GAP_Y = 16, 14
+
 
 def render() -> None:
     img = Image.new("RGB", (W, H), BG)
     draw = ImageDraw.Draw(img)
-
     inner_w = W - 2 * MARGIN
 
-    # ---- Masthead -------------------------------------------------------
+    # Masthead
     title = "THE WORLD IN ONE IMAGE"
     title_size = 56
     while draw.textlength(title, font=font(SERIF_BOLD, title_size)) > inner_w:
@@ -183,8 +182,9 @@ def render() -> None:
     draw.rectangle((MARGIN, 146, W - MARGIN, 149), fill=ACCENT)
     draw.rectangle((MARGIN, 152, W - MARGIN, 153), fill=BORDER)
 
-    # ---- Lead story -----------------------------------------------------
-    lx0, ly0, lx1, ly1 = MARGIN, 164, W - MARGIN, 164 + 326
+    # Lead story
+    lx0, ly0 = MARGIN, 164
+    lx1, ly1 = W - MARGIN, ly0 + 326
     card_panel(draw, (lx0, ly0, lx1, ly1), PANEL_LEAD, (58, 44, 48), ACCENT, bar_width=5)
 
     pad = 22
@@ -194,9 +194,7 @@ def render() -> None:
     kicker_font = font(SANS_BOLD, 18)
     draw_tracked(draw, (cx, ly0 + 13), f"{LEAD['kicker']}  ·  LEAD STORY", kicker_font, ACCENT, 1.8)
 
-    hl_font, hl_lines = fit_lines(
-        draw, LEAD["headline"], SERIF_BOLD, [38, 36, 34], content_w, 2
-    )
+    hl_font, hl_lines = fit_lines(draw, LEAD["headline"], SERIF_BOLD, [38, 36, 34], content_w, 2)
     hl_lh = int(hl_font.size * 1.16)
     y = ly0 + 39
     for line in hl_lines:
@@ -211,13 +209,12 @@ def render() -> None:
         draw.text((cx, y), line, font=body_font, fill=(206, 206, 208))
         y += body_lh
 
-    source_font = font(SANS_OBLIQUE, 17)
-    draw.text((cx, ly1 - 31), f"Source: {LEAD['source']} · 6 Dec 2026", font=source_font, fill=MUTED)
+    source_font = font(SANS, 17)
+    draw.text((cx, ly1 - 31), f"Source: {LEAD['source']} {DATE_LINE}", font=source_font, fill=MUTED)
 
-    # ---- Sparkline ------------------------------------------------------
+    # Sparkline
     chart_x, chart_right = 561, 938
-    chart_title = "BITCOIN DAILY CLOSE"
-    draw_tracked(draw, (chart_x, ly0 + 142), chart_title, font(SANS_BOLD, 17), MUTED, 1.2)
+    draw_tracked(draw, (chart_x, ly0 + 142), "BITCOIN DAILY CLOSE", font(SANS_BOLD, 17), MUTED, 1.2)
 
     series = LEAD["series"]
     vmin, vmax = 42000, 62000
@@ -237,37 +234,21 @@ def render() -> None:
     draw.line(points, fill=ACCENT, width=3, joint="curve")
     for (px, py), (label, value) in zip(points, series):
         draw.ellipse((px - 4, py - 4, px + 4, py + 4), fill=(250, 234, 232), outline=ACCENT, width=2)
-        draw.text(
-            (px, py1 + 8),
-            f"${value:,}",
-            font=font(SANS_BOLD, 17),
-            fill=(224, 224, 226),
-            anchor="ma",
-        )
-        draw.text(
-            (px, py1 + 29),
-            label,
-            font=font(SANS, 17),
-            fill=MUTED,
-            anchor="ma",
-        )
+        draw.text((px, py1 + 8), f"${value:,}", font=font(SANS_BOLD, 17), fill=(224, 224, 226), anchor="ma")
+        draw.text((px, py1 + 29), label, font=font(SANS, 17), fill=MUTED, anchor="ma")
 
-    # ---- Six-story grid -------------------------------------------------
-    gap_x, gap_y = 16, 14
-    card_w = (inner_w - gap_x) // 2  # 468
-    card_h = 148
-    grid_top = 502
+    # Six-story grid
+    card_w = (inner_w - GAP_X) // 2
     kicker_font = font(SANS_BOLD, 17)
     headline_sizes = [21, 20, 19]
     summary_font = font(SANS, 17)
-    small_source_font = font(SANS_OBLIQUE, 17)
 
     for idx, story in enumerate(STORIES):
         col = idx % 2
         row = idx // 2
-        x0 = MARGIN + col * (card_w + gap_x)
-        y0 = grid_top + row * (card_h + gap_y)
-        x1, y1 = x0 + card_w, y0 + card_h
+        x0 = MARGIN + col * (card_w + GAP_X)
+        y0 = GRID_TOP + row * (CARD_H + GAP_Y)
+        x1, y1 = x0 + card_w, y0 + CARD_H
         card_panel(draw, (x0, y0, x1, y1), PANEL, BORDER, ACCENT, bar_width=3)
 
         tx = x0 + 14
@@ -290,9 +271,9 @@ def render() -> None:
             draw.text((tx, y), line, font=summary_font, fill=(196, 196, 200))
             y += 19
 
-        draw.text((tx, y1 - 25), f"Source: {story['source']} · 6 Dec 2026", font=small_source_font, fill=MUTED)
+        draw.text((tx, y1 - 25), f"Source: {story['source']} {DATE_LINE}", font=source_font, fill=MUTED)
 
-    # ---- Footer ---------------------------------------------------------
+    # Footer
     draw.line((MARGIN, 982, W - MARGIN, 982), fill=BORDER, width=1)
     footer_font = font(SANS, 17)
     draw.text((MARGIN, 990), "SEVEN STORIES  ·  ALL 6 DEC 2026  ·  SOURCES AS CREDITED", font=footer_font, fill=MUTED)

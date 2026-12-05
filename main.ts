@@ -5,6 +5,7 @@ const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 mkdirSync(outDir, { recursive: true });
 
 const source = new URL("./entry.png", import.meta.url);
-copyFileSync(source, join(outDir, "entry.png"));
+const dest = join(outDir, "entry.png");
+copyFileSync(source, dest);
 
-console.log(`copied entry.png -> ${join(outDir, "entry.png")}`);
+console.log(`copied entry.png -> ${dest}`);
